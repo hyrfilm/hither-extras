@@ -73,6 +73,7 @@ const image = buildImage([
 ```
 
 - `buildImage(entries, isBinary?)` accepts any iterable of relative path and byte pairs. Use distinct, slash-separated file paths with no empty, `.` or `..` components. Each gets one leading slash.
+- A file cannot also be a directory. If you combine `recipes` and `recipes/tea.json5`, `buildImage` throws an error naming both paths, in either order.
 - Select binary paths explicitly. All other files must be UTF-8. The builder checks lowercase `.json` and `.json5` files with the same parsers used at runtime, preserving the original text, comments and whitespace. A decoding error names the file.
 - `readDirectory(directory)` walks regular files synchronously, yielding relative paths with forward slashes. Only the Node adapter reads the filesystem. The main import also works in browsers.
 

@@ -38,5 +38,14 @@ export function buildImage(
     }
   }
 
+  // Check the complete image because a parent file can arrive after its children.
+  for (const path of Object.keys(files)) {
+    let parent = ""
+    for (const part of path.split("/").slice(1, -1)) {
+      parent += "/" + part
+      if (Object.hasOwn(files, parent)) throw new Error(`Cannot build ${path}: ${parent} is a file`)
+    }
+  }
+
   return { files, base64Paths }
 }

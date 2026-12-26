@@ -44,6 +44,13 @@ test("reject ambiguous, absolute and duplicate paths before they can replace a f
   expect(() => buildImage([["a", empty], ["a", empty]])).toThrow("/a")
 })
 
+test("a file cannot also be a directory, in either entry order", () => {
+  const file = ["recipes", new Uint8Array()] as const
+  const recipe = ["recipes/tea.json5", utf8.encode("{ minutes: 3 }")] as const
+  expect(() => buildImage([file, recipe])).toThrow("/recipes is a file")
+  expect(() => buildImage([recipe, file])).toThrow("/recipes is a file")
+})
+
 test("binary selection is explicit, even for a valid UTF-8 string or a JSON filename", () => {
   const image = buildImage([["hello.json", utf8.encode("Hello")]], () => true)
   expect(image).toEqual({ files: { "/hello.json": "SGVsbG8=" }, base64Paths: ["/hello.json"] })
