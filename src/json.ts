@@ -8,19 +8,19 @@ function asText(text: string | undefined) {
 }
 
 export const json = {
-  parse(text: string): unknown {
+  decode(text: string): unknown {
     return JSON.parse(text)
   },
-  stringify(value: unknown, space?: number) {
+  encode(value: unknown, space?: number) {
     return asText(JSON.stringify(value, null, space))
   },
 }
 
 export const json5 = {
-  parse(text: string): unknown {
+  decode(text: string): unknown {
     return JSON5.parse(text)
   },
-  stringify(value: unknown, space?: number) {
+  encode(value: unknown, space?: number) {
     return asText(JSON5.stringify(value, null, space))
   },
 }

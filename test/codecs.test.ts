@@ -3,17 +3,18 @@ import { expect, test } from "vitest"
 import { base64, json, json5 } from "../src/index.js"
 
 test("read and write JSON, including a top-level null", () => {
-  expect(json.parse('{"title":"Oolong"}')).toEqual({ title: "Oolong" })
-  expect(json.stringify({ cups: 2 }, 2)).toBe('{\n  "cups": 2\n}')
-  expect(json.parse(json.stringify(null))).toBeNull()
-  expect(() => json.stringify(undefined)).toThrow(TypeError)
+  expect(json.decode('{"title":"Oolong"}')).toEqual({ title: "Oolong" })
+  expect(json.encode({ cups: 2 }, 2)).toBe('{\n  "cups": 2\n}')
+  expect(json.decode(json.encode(null))).toBeNull()
+  expect(() => json.encode(undefined)).toThrow(TypeError)
 })
 
 test("JSON5 accepts comments, unquoted keys and trailing commas", () => {
   const source = "// Pantry\n{ tea: 'jasmine', }"
-  expect(json5.parse(source)).toEqual({ tea: "jasmine" })
-  expect(() => json.parse(source)).toThrow()
-  expect(() => json5.stringify(undefined)).toThrow(TypeError)
+  expect(json5.decode(source)).toEqual({ tea: "jasmine" })
+  expect(json5.decode(json5.encode(null))).toBeNull()
+  expect(() => json.decode(source)).toThrow()
+  expect(() => json5.encode(undefined)).toThrow(TypeError)
 })
 
 test("Base64 uses the standard alphabet and padding, even for a slice of a buffer", () => {
@@ -21,6 +22,12 @@ test("Base64 uses the standard alphabet and padding, even for a slice of a buffe
   expect(base64.encode(bytes)).toBe("+/8=")
   expect(base64.decode("+/8=")).toEqual(bytes)
   expect(() => base64.decode("!")).toThrow()
+})
+
+test("decoded bytes can go straight into a Blob", async () => {
+  const bytes: Uint8Array = Uint8Array.of(0, 255)
+  const blob = new Blob([base64.decode(base64.encode(bytes))])
+  expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes)
 })
 
 test("a large file crosses the encoder's chunk boundaries intact", () => {
@@ -31,15 +38,15 @@ test("a large file crosses the encoder's chunk boundaries intact", () => {
 })
 
 test("arbitrary bytes round-trip through Base64", () => {
-  fc.assert(fc.property(fc.uint8Array(), bytes => {
+  return fc.assert(fc.property(fc.uint8Array(), bytes => {
     expect(base64.decode(base64.encode(bytes))).toEqual(bytes)
   }))
 })
 
 test("both serializers round-trip JSON values with JSON's normalization of negative zero", () => {
-  fc.assert(fc.property(fc.jsonValue(), value => {
+  return fc.assert(fc.property(fc.jsonValue(), value => {
     const expected = JSON.parse(JSON.stringify(value))
-    expect(json.parse(json.stringify(value))).toEqual(expected)
-    expect(json5.parse(json5.stringify(value))).toEqual(expected)
+    expect(json.decode(json.encode(value))).toEqual(expected)
+    expect(json5.decode(json5.encode(value))).toEqual(expected)
   }))
 })
