@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Build text images for Hither and read JSON, JSON5 and binary files.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {
