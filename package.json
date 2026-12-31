@@ -18,6 +18,7 @@
     "build": "tsc -p tsconfig.json",
     "prepare": "npm run build",
     "test": "vitest run",
+    "coverage": "vitest run --config vitest.coverage.ts --coverage",
     "test:browser": "vitest run --config vitest.browser.ts"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@vitest/browser-playwright": "5.1.2",
+    "@vitest/coverage-v8": "5.1.2",
     "fast-check": "^5.0.1",
     "hither": "github:hyrfilm/hither#82a7be3b8b69c1eb68f8ab1af53ae933a87ee861",
     "playwright": "^1.66.1",

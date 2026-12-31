@@ -128,4 +128,6 @@ npm pack
 
 Install the resulting archive in your app with `npm install /path/to/hither-extras-0.1.0.tgz`. Examples using Hither also require `npm install github:hyrfilm/hither`.
 
+`npm run coverage` runs the Node and Chromium suites together. Open `coverage/lcov-report/index.html` locally. CI sends `coverage/lcov.info` to Codecov only for public repositories. Protected branches may require a [`CODECOV_TOKEN` secret](https://docs.codecov.com/docs/codecov-tokens). The upload is nonblocking, so check its step separately from the tests.
+
 [Hither Extras agent skill](skills/hither-extras/SKILL.md)
