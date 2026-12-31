@@ -1,8 +1,29 @@
 # Hither Extras
 
-Convert JSON, JSON5 and bytes to and from text. Bundle a directory of starter files for [Hither](https://github.com/hyrfilm/hither) without losing the author's formatting. The codecs also work on their own.
+Convert between text and JSON values, JSON5 values or bytes. The codecs work on their own. Use `buildImage` to bundle files for [Hither](https://github.com/hyrfilm/hither).
 
-## Read a value and keep the source
+```js
+import { json5 } from "hither-extras"
+
+const source = "// Brew slowly\n{ minutes: 3, }\n"
+const recipe = json5.decode(source)
+recipe.minutes += 1
+json5.encode(recipe) // "{minutes:4}"
+```
+
+## Codecs
+
+| Import | `encode(value)` | `decode(text)` |
+| --- | --- | --- |
+| `json` | Standard JSON | Parsed value |
+| `json5` | JSON5 | Parsed value, accepting comments, unquoted keys and trailing commas |
+| `base64` | Standard Base64 from a `Uint8Array` | `Uint8Array` |
+
+Both JSON decoders return `unknown` in TypeScript. Validate the shape in your application. Both encoders accept an optional indentation width, as in `json.encode(value, 2)`, and throw if a top-level value such as `undefined` produces no text. Base64 uses the platform's `btoa` and `atob`.
+
+### Editing source
+
+Encoding a value replaces the original formatting and comments. For a source editor, validate the draft and write the draft itself.
 
 ```js
 import { createVfs } from "hither"
@@ -11,38 +32,42 @@ import { json5 } from "hither-extras"
 const path = "/recipes/tea.json5"
 const original = "// Brew slowly\n{ minutes: 3, }\n"
 const fs = createVfs({ files: { [path]: original } })
+const draft = original.replace("3", "4")
 
-const text = fs.read(path)
-if (text !== undefined) console.log(json5.decode(text)) // { minutes: 3 }
-
-fs.write(path, json5.encode({ minutes: 4 }))
+json5.decode(draft)   // throws on invalid syntax, before the write
+fs.write(path, draft) // keeps the comment and final newline
 fs.reset(path)
-fs.read(path) === original // true, including the comment and final newline
+fs.read(path) === original // true
 ```
 
-Reading a value leaves the source alone. Encoding a value creates fresh text and loses comments. For a source editor, validate the draft and pass the draft itself to `fs.write`.
+Check `fs.read(path) === undefined` for a missing file. Empty text fails JSON parsing. The text `"null"` decodes to `null`.
 
-| Codec | `encode(value)` produces | `decode(text)` returns |
-| --- | --- | --- |
-| `json` | Standard JSON | A parsed value |
-| `json5` | JSON5 | A parsed value, accepting comments, unquoted keys and trailing commas |
-| `base64` | Standard Base64 from a `Uint8Array` | A `Uint8Array` |
+## Build an image
 
-Both JSON decoders return `unknown` in TypeScript. Check the shape your app needs. A missing file gives `undefined` from Hither, an empty string fails JSON parsing, and `"null"` decodes to `null`.
+`buildImage(entries, options?)` accepts any iterable of `[relativePath, Uint8Array]` pairs. Each path is relative to the bundle directory. The builder adds a leading `/` to give every file an absolute path in Hither.
 
-Both JSON encoders accept an optional indentation width, as in `json.encode(value, 2)`. Encoding a top-level `undefined` throws before `fs.write` runs. Base64 uses the platform's `btoa` and `atob`.
+```js
+import { base64, buildImage } from "hither-extras"
+
+const image = buildImage([
+  ["notes/today", new TextEncoder().encode("Hello")],
+  ["data/logo", Uint8Array.of(0, 255)],
+], { isBinary: path => path.startsWith("/data/") })
+
+const bytes = base64.decode(image.files["/data/logo"])
+```
+
+![Node shows the bundled text, the Base64 path and the decoded bytes 0 and 255.](examples/image.gif)
+
+The result is a serializable `{ files, base64Paths }`. Pass `files` to `createVfs`. The path list records which bundled files were encoded. Your app chooses how to interpret later edits.
+
+- **Paths.** Use distinct names separated by forward slashes. Empty, `.` and `..` segments, backslashes and ASCII control characters are invalid. A file cannot also be a parent directory, regardless of entry order.
+- **Binary.** `isBinary(path)` selects files for Base64 encoding. These files skip text validation. All other files must be valid UTF-8. The builder preserves whitespace, line endings and any leading byte order mark.
+- **Validation.** Both callbacks receive absolute paths. Throw from `validate(path, text)` to reject a text file. The check runs synchronously. The builder ignores its return value and retains the source. UTF-8 and validation errors include the file path and original `cause`.
 
 ## Bundle a directory with Vite
 
-```text
-image/
-  recipes/tea.json5
-  settings.json
-  icons/cup.png
-  welcome
-```
-
-In a Node build script or Vite config, choose binary files and any checks for text files. Both callbacks receive **absolute** paths.
+`readDirectory(directory)` walks regular files synchronously and yields relative paths and unmodified bytes. Import it from `hither-extras/node` in a Node build script or Vite config. The root import works in browsers.
 
 ```js
 // vite.config.js
@@ -63,44 +88,20 @@ const image = buildImage(readDirectory("image"), {
 export default { define: { "import.meta.env.IMAGE": JSON.stringify(image) } }
 ```
 
-Restart Vite after editing the directory. The result is a plain `{ files, base64Paths }` object. In the browser, open the bundled files with Hither and keep edits in local storage.
+Restart Vite after editing the directory. In the browser, a file such as `image/icons/cup.png` is available at `/icons/cup.png`.
 
 ```js
 import { createVfs, webStorage } from "hither"
 import { base64 } from "hither-extras"
 
-const { files, base64Paths } = import.meta.env.IMAGE
+const { files } = import.meta.env.IMAGE
 const fs = createVfs({ files, overlay: webStorage(localStorage, "pantry") })
-fs.read("/welcome") // plain text
-base64Paths         // ["/icons/cup.png"]
-
 const icon = fs.read("/icons/cup.png")
 if (icon !== undefined) {
   const bytes = base64.decode(icon)
   fs.write("/icons/copy.png", base64.encode(bytes))
 }
 ```
-
-`base64Paths` describes only the bundled files. Your app chooses how to read files it adds later.
-
-## Supply your own bytes
-
-```js
-import { buildImage } from "hither-extras"
-
-const image = buildImage([
-  ["notes/today", new TextEncoder().encode("Hello")],
-  ["data/logo", Uint8Array.of(0, 255)],
-], { isBinary: path => path.startsWith("/data/") })
-
-// image.files        { "/notes/today": "Hello", "/data/logo": "AP8=" }
-// image.base64Paths  ["/data/logo"]
-```
-
-- `buildImage(entries)` takes any iterable of relative path and byte pairs. Use distinct slash-separated paths without empty, `.` or `..` parts, backslashes or control characters. Each gets one leading slash. A file cannot also be a parent directory, regardless of entry order.
-- `isBinary(path)` selects files to encode as Base64. They skip text validation. All other files must be valid UTF-8. The builder preserves comments, whitespace, line endings and any leading byte order mark.
-- `validate(path, text)` is optional and synchronous. Throw to reject a file. The builder ignores the return value and keeps the original text. A decoding or validation error includes the path and the original `cause`.
-- `readDirectory(directory)` walks regular files synchronously, yielding relative paths with forward slashes. Only `hither-extras/node` reads the filesystem. The main import works in browsers.
 
 ## Updating from the earlier API
 
@@ -113,8 +114,18 @@ function validate(path, text) {
 }
 ```
 
-## Install and check locally
+## Install and verify
 
-Use Node 22.12+ or 24. Run `npm ci` and `npm pack` in this directory. In your app, run `npm install /path/to/hither-extras-0.1.0.tgz`. The examples using Hither also need `npm install github:hyrfilm/hither`.
+In a source checkout, use Node 22.12+ or 24 and npm. Set `CHROMIUM_PATH` to an installed executable or run `npx playwright install chromium` after `npm ci`.
 
-Run `npm run build` for the JavaScript and declarations, then `npm test` for Node. For browser checks, run `npx playwright install chromium` once and then `npm run test:browser`. To use an existing browser instead, set `CHROMIUM_PATH` to its executable.
+```sh
+npm ci
+npm run build
+npm test
+npm run test:browser
+npm pack
+```
+
+Install the resulting archive in your app with `npm install /path/to/hither-extras-0.1.0.tgz`. Examples using Hither also require `npm install github:hyrfilm/hither`.
+
+[Hither Extras agent skill](skills/hither-extras/SKILL.md)
