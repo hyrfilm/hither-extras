@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Build text images for Hither and read JSON, JSON5 and binary files.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -13,11 +13,12 @@
       "node": "./dist/node/index.js"
     }
   },
-  "files": ["dist"],
+  "files": ["dist", "examples/image.gif", "skills/hither-extras"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepare": "npm run build",
     "test": "vitest run",
+    "coverage": "vitest run --config vitest.coverage.ts --coverage",
     "test:browser": "vitest run --config vitest.browser.ts"
   },
   "dependencies": {
@@ -26,8 +27,9 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@vitest/browser-playwright": "5.1.2",
+    "@vitest/coverage-v8": "5.1.2",
     "fast-check": "^5.0.1",
-    "hither": "github:hyrfilm/hither#ee10f1e3f72cf03e1765ee4c9cc93bad0540e4b8",
+    "hither": "github:hyrfilm/hither#82a7be3b8b69c1eb68f8ab1af53ae933a87ee861",
     "playwright": "^1.66.1",
     "typescript": "^7.1.2",
     "vitest": "5.1.2"

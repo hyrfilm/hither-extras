@@ -1,5 +1,4 @@
 import { base64 } from "./base64.js"
-import { json, json5 } from "./json.js"
 
 function absolute(name: string) {
   const invalid = name.split("/").some(part => !part || part === "." || part === "..")
@@ -9,11 +8,17 @@ function absolute(name: string) {
   return "/" + name
 }
 
-/** Build a text image. isBinary receives the absolute path the consumer will read. */
+type IsBinary = (path: string) => boolean
+
+/** Both callbacks receive absolute paths. Throw in validate to reject a text file. */
 export function buildImage(
   entries: Iterable<readonly [relativePath: string, bytes: Uint8Array]>,
-  isBinary: (path: string) => boolean = () => false,
+  options: IsBinary | {
+    isBinary?: IsBinary
+    validate?: (path: string, text: string) => void
+  } = {},
 ) {
+  const { isBinary, validate } = typeof options === "function" ? { isBinary: options } : options
   const files: Record<string, string> = {}
   const base64Paths: string[] = []
   // Fail on invalid UTF-8 and keep any leading byte order mark in the original text.
@@ -22,7 +27,7 @@ export function buildImage(
   for (const [name, bytes] of entries) {
     const path = absolute(name)
     if (Object.hasOwn(files, path)) throw new Error(`Duplicate file: ${path}`)
-    if (isBinary(path)) {
+    if (isBinary?.(path)) {
       files[path] = base64.encode(bytes)
       base64Paths.push(path)
       continue
@@ -30,8 +35,7 @@ export function buildImage(
 
     try {
       const text = utf8.decode(bytes)
-      if (path.endsWith(".json")) json.parse(text)
-      if (path.endsWith(".json5")) json5.parse(text)
+      validate?.(path, text)
       files[path] = text
     } catch (cause) {
       throw new Error(`Cannot read ${path}: ${cause}`, { cause })
